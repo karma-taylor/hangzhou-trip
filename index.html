@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>杭州跨年 4天3晚 · 随身交互导航攻略</title>
+  <link rel="stylesheet" href="https://cdn.bootcdn.net/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #475569;
+      --d1: #e11d74;
+      --d2: #1d4ed8;
+      --d3: #ea580c;
+      --d4: #7c3aed;
+      --accent: #e11d74;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 32px;
+    }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+      background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%);
+      color: #fff;
+      padding: 12px 14px 10px;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.25);
+    }
+    .topbar-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .topbar h1 { font-size: 17px; font-weight: 800; letter-spacing: 0.3px; }
+    .topbar .sub { font-size: 11.5px; color: #cbd5e1; margin-top: 2px; }
+    .gps-btn {
+      flex-shrink: 0;
+      background: #2563eb;
+      color: #fff;
+      border: 1.5px solid #93c5fd;
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .gps-btn.active { background: #16a34a; border-color: #86efac; }
+    .gps-bar {
+      margin-top: 8px;
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      color: #fef08a;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .gps-bar.show { display: flex; }
+
+    .tabs {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding: 10px 12px 8px;
+      background: #fff;
+      border-bottom: 1px solid #e2e8f0;
+      position: sticky;
+      top: 56px;
+      z-index: 900;
+      scrollbar-width: none;
+    }
+    .tabs::-webkit-scrollbar { display: none; }
+    .tab {
+      flex-shrink: 0;
+      padding: 7px 13px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 800;
+      background: #f1f5f9;
+      color: #334155;
+      border: 1.5px solid transparent;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .tab.active { color: #fff; box-shadow: 0 3px 10px rgba(0,0,0,0.16); }
+
+    .map-shell {
+      position: relative;
+      width: 100%;
+      height: 40vh;
+      min-height: 260px;
+      max-height: 400px;
+      background: #e2e8f0;
+      border-bottom: 2px solid #cbd5e1;
+    }
+    .map-shell.expanded { height: 68vh; max-height: none; }
+    #map { width: 100%; height: 100%; }
+    .map-ctrl {
+      position: absolute;
+      right: 10px;
+      bottom: 12px;
+      z-index: 600;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .m-btn {
+      background: rgba(255,255,255,0.96);
+      color: #0f172a;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 800;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.16);
+      cursor: pointer;
+    }
+
+    .content { padding: 12px; max-width: 760px; margin: 0 auto; }
+    .day-banner {
+      border-radius: 14px;
+      padding: 12px 14px;
+      color: #fff;
+      margin-bottom: 12px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.12);
+    }
+    .day-banner h2 { font-size: 16.5px; font-weight: 900; margin-bottom: 4px; }
+    .day-banner p { font-size: 12.5px; opacity: 0.94; line-height: 1.45; }
+
+    .stop-card {
+      background: var(--card);
+      border-radius: 14px;
+      padding: 12px 13px;
+      margin-bottom: 10px;
+      border-left: 5px solid var(--accent);
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+    .stop-card.highlight {
+      box-shadow: 0 0 0 2.5px var(--accent), 0 8px 20px rgba(15, 23, 42, 0.14);
+    }
+    .stop-card.done { opacity: 0.62; }
+    .stop-card.food { background: linear-gradient(180deg, #fffbeb 0%, #ffffff 35%); }
+    .sc-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .sc-left { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .badge {
+      font-size: 11.5px;
+      font-weight: 900;
+      color: #fff;
+      padding: 2px 8px;
+      border-radius: 6px;
+    }
+    .sc-title { font-size: 15.5px; font-weight: 900; color: #0f172a; }
+    .dist-tag {
+      font-size: 11px;
+      font-weight: 800;
+      background: #eff6ff;
+      color: #1d4ed8;
+      border: 1px solid #bfdbfe;
+      padding: 2px 7px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .sc-desc { font-size: 13px; color: #334155; line-height: 1.5; margin-bottom: 7px; }
+    .sc-transit {
+      background: #f8fafc;
+      border: 1px dashed #cbd5e1;
+      border-radius: 8px;
+      padding: 6px 9px;
+      font-size: 12.2px;
+      color: #334155;
+      margin-bottom: 8px;
+      line-height: 1.45;
+    }
+    .sc-warn {
+      background: #fef2f2;
+      border-left: 3.5px solid #dc2626;
+      border-radius: 6px;
+      padding: 6px 9px;
+      font-size: 12.2px;
+      color: #991b1b;
+      font-weight: 700;
+      margin-bottom: 8px;
+      line-height: 1.45;
+    }
+    .sc-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .btn {
+      text-decoration: none;
+      font-size: 12.5px;
+      font-weight: 800;
+      padding: 6px 11px;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+      border: none;
+    }
+    .btn-nav { background: #0f172a; color: #fff; }
+    .btn-loc { background: #f1f5f9; color: #1e293b; border: 1px solid #cbd5e1; }
+    .btn-chk { margin-left: auto; background: #f8fafc; color: #475569; border: 1px solid #cbd5e1; }
+    .btn-chk.checked { background: #dcfce7; color: #166534; border-color: #86efac; }
+
+    /* Tips / Packing panel */
+    .panel-card {
+      background: #fff;
+      border-radius: 14px;
+      padding: 14px 15px;
+      margin-bottom: 12px;
+      box-shadow: 0 2px 8px rgba(15,23,42,0.06);
+    }
+    .panel-card h3 { font-size: 16px; font-weight: 900; margin-bottom: 10px; }
+    .chk-list { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+    .chk-list li {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      font-size: 13.5px;
+      line-height: 1.45;
+      color: #1e293b;
+      cursor: pointer;
+    }
+    .chk-list input { margin-top: 3px; width: 16px; height: 16px; accent-color: #16a34a; }
+    .tag-r { background:#fee2e2; color:#991b1b; padding:1px 6px; border-radius:4px; font-weight:800; font-size:12px; }
+    .tag-g { background:#dcfce7; color:#166534; padding:1px 6px; border-radius:4px; font-weight:800; font-size:12px; }
+
+    /* Custom Leaflet markers */
+    .pin-dot {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      color: #fff;
+      font-weight: 900;
+      font-size: 12px;
+      border: 2.5px solid #fff;
+      box-shadow: 0 3px 8px rgba(0,0,0,0.35);
+    }
+    .pin-food { border-radius: 8px; padding: 0 5px; width: auto !important; white-space: nowrap; font-size: 11px; }
+    .gps-pulse {
+      width: 18px; height: 18px; border-radius: 50%;
+      background: #2563eb; border: 3px solid #fff;
+      box-shadow: 0 0 0 6px rgba(37,99,235,0.28);
+    }
+  </style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-row">
+    <div>
+      <h1>杭州跨年 4天3晚 · 随身导航攻略</h1>
+      <div class="sub">12.30 — 1.2 ｜ 大本营：庆春路浣纱路口 ｜ 🚫 0羊0奶已排雷</div>
+    </div>
+    <button id="gpsBtn" class="gps-btn" onclick="locateUser()">📍 定位我</button>
+  </div>
+  <div id="gpsBar" class="gps-bar">
+    <span id="gpsText">正在获取位置...</span>
+    <span id="gpsJump" style="text-decoration:underline;cursor:pointer;font-weight:900;"></span>
+  </div>
+</div>
+
+<div class="tabs" id="tabs"></div>
+
+<div class="map-shell" id="mapShell">
+  <div id="map"></div>
+  <div class="map-ctrl">
+    <button class="m-btn" onclick="fitCurrentDay()">🎯 全览当日</button>
+    <button class="m-btn" id="expandBtn" onclick="toggleMapSize()">⤢ 放大地图</button>
+  </div>
+</div>
+
+<div class="content" id="content"></div>
+
+<script src="https://cdn.bootcdn.net/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+// Fallback if bootcdn blocked outside China
+if (typeof L === 'undefined') {
+  document.write('<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"><\/script>');
+}
+</script>
+<script>
+// ==================== DATA (GCJ-02 coordinates, privacy-sanitized) ====================
+const BASE = { name: "大本营（庆春路浣纱路口）", lng: 120.1682, lat: 30.2584 };
+
+const DAYS = [
+  {
+    id: "d1",
+    tab: "Day 1 · 12.30",
+    color: "#e11d74",
+    title: "Day 1（12.30 周三）西湖西线秘境 · 长桥日落 · 八卦新村",
+    summary: "落地无托运直接下19号线吃一麦 → 大本营放包 → 断桥白堤孤山 → 跳接郭庄/茅家埠/乌龟潭/浴鹄湾(远观三潭不上岛) → 长桥17:08日落 → 八卦新村晚餐 → 鼓楼大井巷河坊街。",
+    stops: [
+      {
+        id: "d1-1", step: "①", time: "11:05 午餐", kind: "food",
+        name: "一麦大酒店（环城北路店）", lng: 120.1755, lat: 30.2775,
+        transit: "✈️ 机场坐地铁19号线(4站/35min)至【西湖文化广场站】出站，打车3min/步行12min直达（省掉酒店折返30分钟！）",
+        desc: "✅ 双男必点(0羊0奶)：美极烤肉夹馍(猪肉超香)、老底子红烧肉、葱油翘嘴鱼/特色牛蛙。",
+        warn: "🚫 哥们避雷：划掉手抓羊排/羊拐；严格忌炼乳的话，芥末虾球换椒盐排骨。"
+      },
+      {
+        id: "d1-h", step: "🏨", time: "12:15 放包", kind: "base",
+        name: "大本营（庆春路浣纱路口）", lng: 120.1682, lat: 30.2584,
+        transit: "🚕 从一麦打车8min(2.5km/约14元)回大本营丢下2kg双肩包，轻装出发！",
+        desc: "步行8-10min达湖滨/嘉里中心，靠近地铁1/2号线凤起路站。"
+      },
+      {
+        id: "d1-2", step: "②", time: "12:30", kind: "spot",
+        name: "断桥残雪 → 白堤 → 孤山", lng: 120.1515, lat: 30.2585,
+        transit: "🚲 从大本营骑共享单车8min / 打车6min到断桥 → 🚶‍♂️ 步行白堤、平湖秋月、孤山(2km/约45min)",
+        desc: "周三工作日西湖最清静，逛西泠印社后到岳庙旁准备切西线。"
+      },
+      {
+        id: "d1-3", step: "③", time: "13:55 西线起点", kind: "spot",
+        name: "郭庄 → 茅家埠 → 乌龟潭", lng: 120.1328, lat: 30.2445,
+        transit: "🚲 在孤山/岳庙直接骑单车8min(或打车6min)直切【郭庄】，完美跳过12月底荷叶全枯的曲院风荷！",
+        desc: "郭庄(门票10元，西湖最美借景古典园林) → 🚶‍♂️ 沿茅家埠、乌龟潭临水生态栈道慢逛，游客不到外湖1/10。"
+      },
+      {
+        id: "d1-4", step: "④", time: "15:25 封神段", kind: "spot",
+        name: "浴鹄湾(霁虹桥) · 花港远观三潭", lng: 120.1348, lat: 30.2292,
+        transit: "🚶‍♂️ 郭庄→茅家埠→乌龟潭→浴鹄湾→花港全程步行3.6km(走走拍拍约2.5h)",
+        desc: "12月底霁虹桥红水杉颜值巅峰！到花港/苏堤南段岸边【远眺三潭印月】全景即可，绝不花55元排队坐大船上岛！"
+      },
+      {
+        id: "d1-5", step: "⑤", time: "16:40 蹲日落", kind: "spot",
+        name: "长桥公园（双投桥）", lng: 120.1548, lat: 30.2318,
+        transit: "🚌 苏堤南口坐公交4路/观光车2站 或 🚲骑单车6min直达",
+        desc: "全西湖拍「17:08 雷峰夕照落日」第一免费机位，视野比挤上塔绝十倍。"
+      },
+      {
+        id: "d1-6", step: "⑥", time: "17:25 晚餐", kind: "food",
+        name: "八卦新村（陈记饭店 / 金仲帮 / 茗尚小厨）", lng: 120.1535, lat: 30.2128,
+        transit: "🚕 从长桥公园走玉皇山隧道打车7min(2.4km/约13元，不堵车)",
+        desc: "3家都在同一个小区相距百米，谁不用等吃谁！✅ 陈记：油爆明虾+生吃瓜丝+牛腩锅仔 ｜ 金仲帮(米其林)：脆皮卤大肠+鲍鱼烧鸡+百香果排骨（全套0羊0奶）。"
+      },
+      {
+        id: "d1-7", step: "⑦", time: "19:15 夜市", kind: "spot",
+        name: "鼓楼 · 大井巷 · 河坊街", lng: 120.1685, lat: 30.2385,
+        transit: "🚕 打车8min到鼓楼 → 逛完坐🚇1号线定安路→凤起路 或 🚶‍♂️沿浣纱路散步20min回大本营",
+        desc: "大井巷比河坊街主街更有老巷烟火味！✅ 定胜糕(纯米粉豆沙，无奶)放心吃；🚫 避开夜市羊肉串/双皮奶/鲜奶麻薯。"
+      }
+    ]
+  },
+  {
+    id: "d2",
+    tab: "Day 2 · 12.31 跨年",
+    color: "#1d4ed8",
+    title: "Day 2（12.31 跨年夜）上午索道财神庙 · 下午灵隐四寺 · 跨年双场",
+    summary: "改签【下午场】后最省腿：8:45出门坐北高峰索道上下拜财神庙 → 11:15天竺路早午餐 → 12:45刷下午票逛飞来峰/灵隐/永福/韬光 → 16:10过江乌鹊时肆 → 城市阳台灯光秀 → 嘉里市集 & 湖滨零点倒数。",
+    stops: [
+      {
+        id: "d2-1", step: "①", time: "09:15-11:00", kind: "spot",
+        name: "北高峰索道 · 天下第一财神庙(灵顺寺)", lng: 120.0968, lat: 30.2462,
+        transit: "🚕 08:45睡饱从大本营打车25min(约30元)到白乐桥 → 🚡坐北高峰索道上下(上30/下20元，省1400级陡坡！)",
+        desc: "上午只拜山顶财神庙(香花券8元)俯瞰西湖，完美躲开9-11点灵隐大巴团高峰，留足腿力熬夜跨年！"
+      },
+      {
+        id: "d2-2", step: "②", time: "11:15 午餐", kind: "spot",
+        name: "天竺路 / 白乐桥吃午饭喝茶", lng: 120.1025, lat: 30.2355,
+        transit: "🚶‍♂️ 下索道步行即达白乐桥/天竺路",
+        desc: "11点出头第一波吃饭完全不排队，悠闲喝茶歇脚到12:45。"
+      },
+      {
+        id: "d2-3", step: "③", time: "12:45-16:10", kind: "spot",
+        name: "飞来峰 → 灵隐寺 → 永福寺 → (韬光寺)", lng: 120.1012, lat: 30.2412,
+        transit: "🚶‍♂️ 步行至飞来峰正门刷【实体身份证原件】入园",
+        desc: "午后旅行团撤退、斜阳洒在茶园和冷泉溪最出片！逛完永福寺(慈杯美式咖啡0奶)看体力决定是否多走15min去半山腰韬光寺。",
+        warn: "⚠️ 务必提前在「杭州灵隐飞来峰」小程序先看12.31下午场有余票再退上午票改签（下午场最早11:00可进）！必须带实体身份证！"
+      },
+      {
+        id: "d2-4", step: "④", time: "16:50 跨年晚餐", kind: "food",
+        name: "乌鹊时肆 Bistro·醉鸡煲（亚奥万象天地）", lng: 120.2464, lat: 30.2555,
+        transit: "🚕 16:10出灵隐直接打车过江30min直达亚奥，时间严丝合缝赶第一波晚市！",
+        desc: "✅ 必点：三年陈女儿红醉鸡煲 + 蒜蓉烤乳山生蚝 + 腊味拌饭 + 果味特调/精酿。",
+        warn: "🚫 哥们避雷：生蚝认准「蒜烤」别点芝士焗；避开奶油/芝士小吃、烤羊排、奶盖酒与百利甜。"
+      },
+      {
+        id: "d2-5", step: "⑤", time: "19:30 灯光秀", kind: "spot",
+        name: "钱江新城 · 城市阳台", lng: 120.2175, lat: 30.2435,
+        transit: "🚕 2人打车12min(4.2km/约15元) ｜ 或 🚇6号线→三堡换9→观音塘换4至市民中心站K/L口",
+        desc: "吹江风看跨年主题巨幕楼宇灯光秀，空间开阔不闷挤。"
+      },
+      {
+        id: "d2-6", step: "⑥", time: "22:00 跨年市集", kind: "spot",
+        name: "嘉里中心跨年暖冬市集", lng: 120.1612, lat: 30.2610,
+        transit: "🚇 21:30在市民中心坐4号线(2站)→钱江路同台换2号线(4站)→【凤起路站C6口直达！】(完美避开21:30后封站的龙翔桥站；冷了可先顺路回大本营3min套秋裤贴暖宝宝)",
+        desc: "暖光跨年装置 + 户外市集，喝杯热红酒(红酒煮鲜橙肉桂，0奶！)预热。"
+      },
+      {
+        id: "d2-7", step: "⑦", time: "23:15 零点倒数", kind: "spot",
+        name: "湖滨步行街 · 西湖三公园亲水平台", lng: 120.1625, lat: 30.2543,
+        transit: "🚶‍♂️ 从嘉里步行8min至西湖边三公园 → 00:10倒数完【步行10min】潇洒回大本营睡觉！",
+        desc: "杭州跨年最燃万人倒数心脏！注意主城区全域禁放烟花，主打街头万人倒数与灯光氛围。"
+      }
+    ]
+  },
+  {
+    id: "d3",
+    tab: "Day 3 · 1.1 元旦",
+    color: "#ea580c",
+    title: "Day 3（1.1 元旦）火烧云 · 植物园 · 虎跑8景 · 肖峰 · 六和塔 · 越稽",
+    summary: "跨年夜后睡懒觉！9:45拿号11:00吃火烧云 → 植物园北门至韩美林(雨换云栖竹径) → 虎跑完整8景 → 肖峰艺术馆 → 六和塔落日 → 过桥12min吃米其林越稽绍兴菜。",
+    stops: [
+      {
+        id: "d3-1", step: "①", time: "11:00 第一波吃", kind: "food",
+        name: "火烧云傣家菜（湖滨in77 E区3F）", lng: 120.1625, lat: 30.2543,
+        transit: "🚶‍♂️ 9:45派一人从大本营步行8min(650m)现场拿第一波号，拿完回房叫兄弟睡到10:30慢慢洗漱！",
+        desc: "✅ 双男闭眼点(分量极大点3菜足够)：土司铜锅油焖鸡 + 黑三剁(猪肉末) + 凉拌荷包蛋 + 冰镇酸角汁/红糖木瓜水。",
+        warn: "🚨 头号隐形牛奶坑：网红甜品「泡鲁达」含牛奶+炼乳、「烤乳扇/牛奶米布」是纯牛奶做的，哥们千万别碰！"
+      },
+      {
+        id: "d3-2", step: "②", time: "12:20-13:45", kind: "spot",
+        name: "杭州植物园（北门进 → 韩美林艺术馆）", lng: 120.1232, lat: 30.2582,
+        transit: "🚕 吃饱打车15min(4.5km/约15元)直达植物园北门",
+        desc: "北门进 → 玉泉鱼跃 → 百草园 → 韩美林艺术馆，初冬彩叶绝美！(☔ 若元旦下雨直接改打车去8元的「云栖竹径」听雨看竹林)。"
+      },
+      {
+        id: "d3-3", step: "③", time: "14:00-15:15", kind: "spot",
+        name: "虎跑公园（完整8景路线）", lng: 120.1288, lat: 30.2125,
+        transit: "🚕 沿杨公堤南下打车15min(5.5km/约18元)直达虎跑正门",
+        desc: "🐾 专属打卡顺序：正门 → 虎跑雕像 → 含晖亭 → 虎跑泉/天下第三泉 → 钟楼 → 梦泉碑亭 → 济公塔院 → 玉带池。"
+      },
+      {
+        id: "d3-4", step: "④", time: "15:25-16:05", kind: "spot",
+        name: "肖峰艺术馆（虎玉路1号）", lng: 120.1462, lat: 30.2118,
+        transit: "🚕 打车5min / 🚶‍♂️ 散步15min即达",
+        desc: "免费免预约！张轲设计的清水混凝土森系艺术馆+油画展，⚠️ 16:30停止入场。"
+      },
+      {
+        id: "d3-5", step: "⑤", time: "16:15-17:10", kind: "spot",
+        name: "六和塔（登塔远眺钱塘江）", lng: 120.1285, lat: 30.1972,
+        transit: "🚕 打车6min(起步价)直达之江路16号",
+        desc: "门票20元+登塔10元，⚠️ 16:30停止登塔！登顶远眺钱塘江大桥落日绝美。"
+      },
+      {
+        id: "d3-6", step: "⑥", time: "17:30 晚餐", kind: "food",
+        name: "越稽·地道绍兴菜馆（滨江星光大道·米其林）", lng: 120.2115, lat: 30.2102,
+        transit: "🚕 看完日落直接过钱塘江大桥12min(6km/约18元)直达！饭后打车18min或🚇1号线江陵路直达凤起路回大本营",
+        desc: "✅ 0羊0奶米其林必比登：花雕醉沼虾/醉蟹 + 臭豆腐霉千张煲 + 梅干菜扣肉 + 绍兴炒三鲜 + 温热黄酒！（懒得过桥可6min吃虎玉路金仲帮/茗尚小厨）。"
+      }
+    ]
+  },
+  {
+    id: "d4",
+    tab: "Day 4 · 1.2 返程",
+    color: "#7c3aed",
+    title: "Day 4（1.2 周六）退房过江 · 抱抱爆炒 · 大小莲花 · 25min奔机场",
+    summary: "自然醒退房背双肩包过江 → 亚奥万象天地小格存包吃抱抱爆炒 → 奥体中心大小莲花江边喝咖啡 → 16:00上S4机场高速25min直达萧山机场。",
+    stops: [
+      {
+        id: "d4-1", step: "①", time: "11:30 存包+午餐", kind: "food",
+        name: "抱抱爆炒（亚奥万象天地店）", lng: 120.2464, lat: 30.2555,
+        transit: "🚕 10:30大本营退房背双肩包打车22min(约28元)过庆春隧道直达（或🚇2转6号线亚运村站C/D口），在商场小号寄存柜轻松存包！",
+        desc: "✅ 全套0羊0奶猛火收官：招牌黄豆烧鸡爪 + 小炒黄牛肉(纯黄牛肉) + 江西炒米粉 + 皮蛋肉饼汤 + 白糖糕(纯糯米白糖，无奶！)。",
+        warn: "🚫 解辣喝汽水/柠檬茶/凉茶，避开牛乳冰与奶盖茶。"
+      },
+      {
+        id: "d4-2", step: "②", time: "13:30-15:40", kind: "spot",
+        name: "奥体中心 · 大小莲花 · 江边公园", lng: 120.2305, lat: 30.2238,
+        transit: "🚇 6号线亚运村→奥体中心(2-3站) 或 🚕打车10min",
+        desc: "打卡亚运主火炬塔与大小莲花体育场，江边喝杯咖啡晒太阳歇脚到15:40回万象天地取包。"
+      },
+      {
+        id: "d4-3", step: "✈️", time: "16:00 出发", kind: "spot",
+        name: "杭州萧山国际机场（返程）", lng: 120.4320, lat: 30.2360,
+        transit: "🚕 16:00取包打车走S4机场高速仅25min(约45元)直达航站楼！备选🚇6号线→火车东站(东广场)换19号线(约40min)",
+        desc: "16:30从容值机安检，全程向东南靠近机场0折返！记得把防风羽绒服穿身上应对晚间落地严寒。"
+      }
+    ]
+  }
+];
+
+const PACKING = [
+  "🪪 实体身份证原件（刷灵隐飞来峰闸机命根子，电子证刷不了！）",
+  "📱 手机确认「杭州灵隐飞来峰」12.31 下午场预约状态",
+  "🧥 穿身上：深色防风防水短羽绒/三合一冲锋衣（全程仅此1件外套）",
+  "👕 穿身上：重磅卫衣/抓绒 + 薄速干打底 + 深色防风工装/软壳裤(1条)",
+  "👟 穿身上：深色防滑防水户外运动鞋（全程1双鞋，包里0备鞋！）",
+  "🪶 包里神物：150g超轻羽绒内胆马甲（跨年夜叠穿顶件厚毛衣）",
+  "🧦 包里换洗：速干打底×2 + 薄秋裤×1(跨年夜+回京) + 一次性内裤×3 + 厚长袜×3",
+  "🧢 小件：针织冷帽塞口袋 + 充电宝(≤2万毫安) + 多头快充线（洗漱0液体，暖宝宝落地便利店买）"
+];
+
+// ==================== WGS84 -> GCJ02 CONVERTER ====================
+function outOfChina(lng, lat) {
+  return lng < 72.004 || lng > 137.8347 || lat < 0.8293 || lat > 55.8271;
+}
+function transformLat(x, y) {
+  let ret = -100.0 + 2.0 * x + 3.0 * y + 0.2 * y * y + 0.1 * x * y + 0.2 * Math.sqrt(Math.abs(x));
+  ret += (20.0 * Math.sin(6.0 * x * Math.PI) + 20.0 * Math.sin(2.0 * x * Math.PI)) * 2.0 / 3.0;
+  ret += (20.0 * Math.sin(y * Math.PI) + 40.0 * Math.sin(y / 3.0 * Math.PI)) * 2.0 / 3.0;
+  ret += (160.0 * Math.sin(y / 12.0 * Math.PI) + 320 * Math.sin(y * Math.PI / 30.0)) * 2.0 / 3.0;
+  return ret;
+}
+function transformLng(x, y) {
+  let ret = 300.0 + x + 2.0 * y + 0.1 * x * x + 0.1 * x * y + 0.1 * Math.sqrt(Math.abs(x));
+  ret += (20.0 * Math.sin(6.0 * x * Math.PI) + 20.0 * Math.sin(2.0 * x * Math.PI)) * 2.0 / 3.0;
+  ret += (20.0 * Math.sin(x * Math.PI) + 40.0 * Math.sin(x / 3.0 * Math.PI)) * 2.0 / 3.0;
+  ret += (150.0 * Math.sin(x / 12.0 * Math.PI) + 300.0 * Math.sin(x / 30.0 * Math.PI)) * 2.0 / 3.0;
+  return ret;
+}
+function wgs84ToGcj02(lng, lat) {
+  if (outOfChina(lng, lat)) return [lng, lat];
+  const a = 6378245.0, ee = 0.00669342162296594323;
+  let dLat = transformLat(lng - 105.0, lat - 35.0);
+  let dLng = transformLng(lng - 105.0, lat - 35.0);
+  const radLat = lat / 180.0 * Math.PI;
+  let magic = Math.sin(radLat);
+  magic = 1 - ee * magic * magic;
+  const sqrtMagic = Math.sqrt(magic);
+  dLat = (dLat * 180.0) / ((a * (1 - ee)) / (magic * sqrtMagic) * Math.PI);
+  dLng = (dLng * 180.0) / (a / sqrtMagic * Math.cos(radLat) * Math.PI);
+  return [lng + dLng, lat + dLat];
+}
+function distKm(lng1, lat1, lng2, lat2) {
+  const R = 6371;
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLng = (lng2 - lng1) * Math.PI / 180;
+  const a = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLng/2)**2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+// ==================== MAP & STATE ====================
+let map, dayLayer, userMarker, userPos = null;
+let currentTab = "d1";
+const markersById = {};
+const doneSet = new Set(JSON.parse(localStorage.getItem("hz_done") || "[]"));
+const packSet = new Set(JSON.parse(localStorage.getItem("hz_pack") || "[]"));
+
+function initMap() {
+  map = L.map("map", { zoomControl: false, attributionControl: false }).setView([30.245, 120.165], 13);
+  L.tileLayer("https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=2&style=8&x={x}&y={y}&z={z}", {
+    subdomains: ["1", "2", "3", "4"],
+    maxZoom: 18,
+    minZoom: 11
+  }).addTo(map);
+  dayLayer = L.layerGroup().addTo(map);
+}
+
+function renderTabs() {
+  const wrap = document.getElementById("tabs");
+  const items = DAYS.map(d => ({ id: d.id, label: d.tab, color: d.color }));
+  items.push({ id: "tips", label: "🚫 避雷 & 🎒 行李", color: "#0f172a" });
+  wrap.innerHTML = items.map(it => {
+    const active = it.id === currentTab;
+    const style = active ? `background:${it.color};border-color:${it.color};` : "";
+    return `<button class="tab ${active ? 'active' : ''}" style="${style}" onclick="switchTab('${it.id}')">${it.label}</button>`;
+  }).join("");
+}
+
+function amapUrl(s) {
+  return `https://uri.amap.com/marker?position=${s.lng},${s.lat}&name=${encodeURIComponent(s.name)}&src=hz_trip&coordinate=gaode&callnative=1`;
+}
+
+function switchTab(id) {
+  currentTab = id;
+  renderTabs();
+  const mapShell = document.getElementById("mapShell");
+  if (id === "tips") {
+    mapShell.style.display = "none";
+    renderTips();
+    return;
+  }
+  mapShell.style.display = "block";
+  setTimeout(() => map.invalidateSize(), 50);
+  renderDay(id);
+}
+
+function renderDay(id) {
+  const day = DAYS.find(d => d.id === id);
+  document.documentElement.style.setProperty("--accent", day.color);
+  dayLayer.clearLayers();
+  Object.keys(markersById).forEach(k => delete markersById[k]);
+
+  // Base camp star marker always visible
+  const baseIcon = L.divIcon({
+    className: "",
+    html: `<div class="pin-dot" style="width:28px;height:28px;background:#dc2626;border-color:#fde047;font-size:13px;">🏨</div>`,
+    iconSize: [28, 28], iconAnchor: [14, 14]
+  });
+  L.marker([BASE.lat, BASE.lng], { icon: baseIcon, zIndexOffset: 500 })
+    .bindPopup(`<b>🏨 ${BASE.name}</b><br><a href="${amapUrl(BASE)}" target="_blank">📍 高德导航回大本营</a>`)
+    .addTo(dayLayer);
+
+  const latlngs = [];
+  day.stops.forEach(s => {
+    latlngs.push([s.lat, s.lng]);
+    const isFood = s.kind === "food";
+    const bg = s.kind === "base" ? "#dc2626" : day.color;
+    const html = isFood
+      ? `<div class="pin-dot pin-food" style="height:26px;background:${bg};">🍽️${s.step}</div>`
+      : `<div class="pin-dot" style="width:26px;height:26px;background:${bg};">${s.step}</div>`;
+    const icon = L.divIcon({ className: "", html, iconSize: [28, 26], iconAnchor: [14, 13] });
+    const m = L.marker([s.lat, s.lng], { icon })
+      .bindPopup(`<b>${s.step} ${s.name}</b><br><span style="font-size:12px;color:#475569">${s.time}</span><br><a href="${amapUrl(s)}" target="_blank" style="color:${day.color};font-weight:800;">📍 打开高德地图导航</a>`)
+      .addTo(dayLayer);
+    m.on("click", () => highlightCard(s.id));
+    markersById[s.id] = m;
+  });
+
+  // Polyline
+  L.polyline(latlngs, { color: "#ffffff", weight: 7, opacity: 0.9 }).addTo(dayLayer);
+  L.polyline(latlngs, { color: day.color, weight: 4, dashArray: "8 6", opacity: 0.95 }).addTo(dayLayer);
+  fitCurrentDay();
+
+  // Render cards
+  const el = document.getElementById("content");
+  el.innerHTML = `
+    <div class="day-banner" style="background:linear-gradient(135deg, #0f172a 0%, ${day.color} 100%);">
+      <h2>${day.title}</h2>
+      <p>${day.summary}</p>
+    </div>
+    ${day.stops.map(s => {
+      const isDone = doneSet.has(s.id);
+      let distHtml = "";
+      if (userPos) {
+        const d = distKm(userPos[0], userPos[1], s.lng, s.lat);
+        distHtml = `<span class="dist-tag">距你 ${d < 1 ? Math.round(d*1000)+'m' : d.toFixed(1)+'km'}</span>`;
+      }
+      return `
+        <div class="stop-card ${s.kind === 'food' ? 'food' : ''} ${isDone ? 'done' : ''}" id="card-${s.id}" style="border-left-color:${s.kind==='base'?'#dc2626':day.color};">
+          <div class="sc-top">
+            <div class="sc-left">
+              <span class="badge" style="background:${s.kind==='base'?'#dc2626':day.color};">${s.step} ${s.time}</span>
+              <span class="sc-title">${s.kind==='food'?'🍽️ ':''}${s.name}</span>
+            </div>
+            ${distHtml}
+          </div>
+          <div class="sc-transit">${s.transit}</div>
+          <div class="sc-desc">${s.desc}</div>
+          ${s.warn ? `<div class="sc-warn">${s.warn}</div>` : ''}
+          <div class="sc-actions">
+            <a class="btn btn-nav" href="${amapUrl(s)}" target="_blank">📍 高德导航</a>
+            <button class="btn btn-loc" onclick="focusStop('${s.id}', ${s.lat}, ${s.lng})">🗺️ 地图定位</button>
+            <button class="btn btn-chk ${isDone ? 'checked' : ''}" onclick="toggleDone('${s.id}')">${isDone ? '✅ 已打卡' : '○ 标记打卡'}</button>
+          </div>
+        </div>
+      `;
+    }).join("")}
+  `;
+}
+
+function renderTips() {
+  const el = document.getElementById("content");
+  el.innerHTML = `
+    <div class="panel-card">
+      <h3 style="color:#991b1b;">🚫 哥们专属「不吃羊肉 · 不喝牛奶」红绿榜</h3>
+      <p style="font-size:13px;line-height:1.6;margin-bottom:8px;">
+        <span class="tag-r">❌ 绝对避雷</span>
+        <b>火烧云泡鲁达</b>(含牛奶+炼乳)、<b>烤乳扇/牛奶米布</b>、<b>一麦手抓羊排</b>、乌鹊时肆<b>芝士焗/奶油菜/奶盖酒</b>、夜市<b>羊肉串/双皮奶/姜撞奶/鲜奶麻薯/拿铁</b>。
+      </p>
+      <p style="font-size:13px;line-height:1.6;">
+        <span class="tag-g">✅ 放心闭眼炫</span>
+        美极烤肉(猪肉)、油爆虾、脆皮大肠、花雕醉鸡煲、蒜蓉烤生蚝、铜锅油焖鸡、黑三剁(猪肉)、<b>冰镇酸角汁/红糖木瓜水</b>、越稽花雕醉虾/臭豆腐煲/梅干菜扣肉、黄豆鸡爪、小炒黄牛肉、<b>定胜糕(纯米粉)</b>、<b>白糖糕(纯糯米)</b>、嘉里市集<b>热红酒(0奶)</b>！
+      </p>
+    </div>
+    <div class="panel-card">
+      <h3 style="color:#1e3a8a;">🎒 纯随身双肩包(&lt;2.5kg) 勾选清单</h3>
+      <ul class="chk-list">
+        ${PACKING.map((item, i) => `
+          <li onclick="togglePack(${i})">
+            <input type="checkbox" ${packSet.has(i) ? 'checked' : ''} onclick="event.stopPropagation();togglePack(${i});" />
+            <span style="${packSet.has(i)?'text-decoration:line-through;color:#94a3b8;':''}">${item}</span>
+          </li>
+        `).join("")}
+      </ul>
+    </div>
+  `;
+}
+
+function fitCurrentDay() {
+  const day = DAYS.find(d => d.id === currentTab);
+  if (!day) return;
+  const pts = day.stops.filter(s => s.id !== "d4-3").map(s => [s.lat, s.lng]);
+  pts.push([BASE.lat, BASE.lng]);
+  if (userPos) pts.push([userPos[1], userPos[0]]);
+  map.fitBounds(pts, { padding: [32, 32], maxZoom: 15 });
+}
+
+function toggleMapSize() {
+  const sh = document.getElementById("mapShell");
+  const btn = document.getElementById("expandBtn");
+  sh.classList.toggle("expanded");
+  btn.textContent = sh.classList.contains("expanded") ? "⤡ 收起地图" : "⤢ 放大地图";
+  setTimeout(() => map.invalidateSize(), 180);
+}
+
+function focusStop(id, lat, lng) {
+  map.flyTo([lat, lng], 15, { duration: 0.6 });
+  if (markersById[id]) markersById[id].openPopup();
+  highlightCard(id, false);
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function highlightCard(id, scroll = true) {
+  document.querySelectorAll(".stop-card.highlight").forEach(el => el.classList.remove("highlight"));
+  const card = document.getElementById("card-" + id);
+  if (card) {
+    card.classList.add("highlight");
+    if (scroll) card.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+}
+
+function toggleDone(id) {
+  if (doneSet.has(id)) doneSet.delete(id); else doneSet.add(id);
+  localStorage.setItem("hz_done", JSON.stringify([...doneSet]));
+  renderDay(currentTab);
+}
+
+function togglePack(idx) {
+  if (packSet.has(idx)) packSet.delete(idx); else packSet.add(idx);
+  localStorage.setItem("hz_pack", JSON.stringify([...packSet]));
+  renderTips();
+}
+
+function locateUser() {
+  const btn = document.getElementById("gpsBtn");
+  const bar = document.getElementById("gpsBar");
+  const txt = document.getElementById("gpsText");
+  const jmp = document.getElementById("gpsJump");
+  if (!navigator.geolocation) {
+    bar.classList.add("show");
+    txt.textContent = "当前浏览器不支持定位，请直接点击卡片「高德导航」";
+    return;
+  }
+  btn.textContent = "定位中...";
+  navigator.geolocation.getCurrentPosition(pos => {
+    const [glng, glat] = wgs84ToGcj02(pos.coords.longitude, pos.coords.latitude);
+    userPos = [glng, glat];
+    btn.classList.add("active");
+    btn.textContent = "📍 已定位";
+    if (userMarker) map.removeLayer(userMarker);
+    userMarker = L.marker([glat, glng], {
+      icon: L.divIcon({ className: "", html: `<div class="gps-pulse"></div>`, iconSize: [18, 18], iconAnchor: [9, 9] }),
+      zIndexOffset: 900
+    }).bindPopup("<b>📍 你当前的位置</b>").addTo(map);
+
+    // Find nearest stop across all days
+    let best = null, bestDay = null, bestD = 99999;
+    DAYS.forEach(d => d.stops.forEach(s => {
+      const km = distKm(glng, glat, s.lng, s.lat);
+      if (km < bestD) { bestD = km; best = s; bestDay = d; }
+    }));
+    bar.classList.add("show");
+    if (bestD < 30) {
+      txt.textContent = `📍 离你最近：${best.name}（约 ${bestD < 1 ? Math.round(bestD*1000)+'m' : bestD.toFixed(1)+'km'}）`;
+      jmp.textContent = "去查看 →";
+      jmp.onclick = () => { switchTab(bestDay.id); setTimeout(() => focusStop(best.id, best.lat, best.lng), 200); };
+    } else {
+      txt.textContent = `📍 已定位（目前距杭州约 ${Math.round(bestD)}km，落地后点定位自动算最近景点！）`;
+      jmp.textContent = "";
+    }
+    if (currentTab !== "tips") renderDay(currentTab);
+  }, err => {
+    btn.textContent = "📍 定位我";
+    bar.classList.add("show");
+    txt.textContent = "定位未开启（请在手机浏览器允许位置权限，或直接点「高德导航」）";
+    jmp.textContent = "";
+  }, { enableHighAccuracy: true, timeout: 10000 });
+}
+
+window.addEventListener("DOMContentLoaded", () => {
+  initMap();
+  renderTabs();
+  renderDay("d1");
+});
+</script>
+</body>
+</html>
